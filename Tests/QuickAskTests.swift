@@ -272,6 +272,26 @@ private func testThreadModeDismissalBehavior() {
     print("PASS: testThreadModeDismissalBehavior")
 }
 
+@MainActor
+private func testOneTimePinTipPersistence() {
+    let suiteName = "com.local.Ppoing.test.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    let vm1 = QuickAskViewModel(config: .defaultConfig(), userDefaults: defaults)
+    assertEqual(vm1.showPinTip, false, "Pin tip starts hidden")
+    vm1.presentPinTipIfFirstTime()
+    assertEqual(vm1.showPinTip, true, "Pin tip pops up on first use")
+
+    vm1.dismissPinTip()
+    assertEqual(vm1.showPinTip, false, "Pin tip hides on dismiss")
+
+    let vm2 = QuickAskViewModel(config: .defaultConfig(), userDefaults: defaults)
+    vm2.presentPinTipIfFirstTime()
+    assertEqual(vm2.showPinTip, false, "Pin tip never shows again after first dismissal")
+    print("PASS: testOneTimePinTipPersistence")
+}
+
 @main
 enum QuickAskTestRunner {
     @MainActor
@@ -284,6 +304,7 @@ enum QuickAskTestRunner {
         try testGeminiSSEParserAndPayload()
         testProviderSwitchResetsConversation()
         testThreadModeDismissalBehavior()
-        print("ALL QuickAskTests PASSED (8/8)")
+        testOneTimePinTipPersistence()
+        print("ALL QuickAskTests PASSED (9/9)")
     }
 }

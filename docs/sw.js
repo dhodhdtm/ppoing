@@ -1,4 +1,4 @@
-const CACHE = "ppoing-web-v2";
+const CACHE = "ppoing-web-v3";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

@@ -45,6 +45,7 @@
     }
 
     .hud {
+      position: relative;
       width: min(680px, 100%);
       background: var(--glass-bg);
       backdrop-filter: blur(28px) saturate(160%);
@@ -52,7 +53,7 @@
       border: 1px solid var(--glass-border);
       border-radius: 28px;
       box-shadow: 0 28px 68px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      overflow: hidden;
+      overflow: visible;
       transition: border-radius 0.18s ease;
     }
 
@@ -127,9 +128,87 @@
       background: rgba(255, 255, 255, 0.06);
     }
 
+    .thread-btn svg {
+      transform: rotate(45deg);
+      transition: transform 0.18s ease;
+    }
+
     .thread-btn.active {
       color: var(--accent);
       background: rgba(56, 189, 248, 0.14);
+    }
+
+    .thread-btn.active svg {
+      transform: rotate(0deg);
+    }
+
+    .pin-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .pin-tip {
+      position: absolute;
+      top: calc(100% + 12px);
+      right: -4px;
+      width: 244px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(20, 26, 40, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+      z-index: 30;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.94);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .pin-tip.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .pin-tip::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      right: 12px;
+      width: 10px;
+      height: 10px;
+      background: rgba(20, 26, 40, 0.96);
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      transform: rotate(45deg);
+    }
+
+    .pin-tip-title {
+      margin: 0 0 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .pin-tip-body {
+      margin: 0 0 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .pin-tip-ok {
+      display: block;
+      margin-left: auto;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 0;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
     }
 
     @keyframes spin {
@@ -319,11 +398,19 @@
           autofocus
         />
         <div id="spinner" class="spinner" aria-hidden="true"></div>
-        <button id="threadBtn" class="thread-btn" type="button" title="일회성 모드 (Ctrl/⌘T) — 켜면 이전 대화를 이어서 질문합니다" aria-pressed="false" aria-label="Toggle thread mode">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-        </button>
+        <div class="pin-wrap">
+          <button id="threadBtn" class="thread-btn" type="button" title="핀 고정 (Ctrl/⌘T) — 켜면 대화가 계속 이어집니다" aria-pressed="false" aria-label="Pin conversation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 17v5"></path>
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+            </svg>
+          </button>
+          <div id="pinTip" class="pin-tip" role="dialog" aria-label="Pin mode tip">
+            <p class="pin-tip-title">새로 물으면 이전 대화가 지워져요.</p>
+            <p class="pin-tip-body">계속 이어서 학습하고 싶다면 이 핀(Ctrl/⌘T)을 눌러 고정해 두세요.</p>
+            <button id="pinTipOk" class="pin-tip-ok" type="button">알겠어요</button>
+          </div>
+        </div>
       </div>
       <div id="results" class="results" aria-live="polite"></div>
     </section>
@@ -353,6 +440,7 @@
   <script>
     (() => {
       const STORAGE_KEY = "ppoing_gemini_api_key";
+      const PIN_TIP_KEY = "ppoing_seen_pin_tip";
       const MODEL = "gemini-2.5-flash";
       const SYSTEM_GUIDANCE =
         "개념의 큰 그림만 빠르게 잡으려는 사용자에게 답해줘. 인사나 군더더기 없이 핵심부터 질문한 언어로 답하고, 전문 용어는 쉬운 말과 짧은 비유 1개로 풀어서 전체 3~5줄 이내 입문 개요 수준으로 정리해줘.";
@@ -362,6 +450,8 @@
       const resultsEl = document.getElementById("results");
       const spinner = document.getElementById("spinner");
       const threadBtn = document.getElementById("threadBtn");
+      const pinTip = document.getElementById("pinTip");
+      const pinTipOk = document.getElementById("pinTipOk");
       const setupCard = document.getElementById("setupCard");
       const apiKeyInput = document.getElementById("apiKeyInput");
       const saveKeyBtn = document.getElementById("saveKeyBtn");
@@ -400,24 +490,31 @@
           .replace(/`([^`]+)`/g, "<code>$1</code>");
       }
 
+      function maybeShowPinTip() {
+        if (localStorage.getItem(PIN_TIP_KEY)) return;
+        pinTip.classList.add("visible");
+      }
+
+      function dismissPinTip() {
+        pinTip.classList.remove("visible");
+        localStorage.setItem(PIN_TIP_KEY, "1");
+      }
+
       function toggleThreadMode() {
         isThreadMode = !isThreadMode;
+        dismissPinTip();
         threadBtn.classList.toggle("active", isThreadMode);
         threadBtn.setAttribute("aria-pressed", String(isThreadMode));
         threadBtn.title = isThreadMode
-          ? "대화 유지 켜짐 (Ctrl/⌘T) — 이전 대화를 이어서 심화 질문합니다"
-          : "일회성 모드 (Ctrl/⌘T) — 켜면 이전 대화를 이어서 질문합니다";
+          ? "고정됨 (Ctrl/⌘T) — 대화가 계속 이어집니다"
+          : "핀 고정 (Ctrl/⌘T) — 켜면 대화가 계속 이어집니다";
         renderExchanges();
       }
 
       function renderExchanges() {
         const expanded = exchanges.length > 0;
         hud.classList.toggle("expanded", expanded);
-        if (expanded) {
-          queryInput.placeholder = isThreadMode ? "대화 유지 중 · 이어서 질문하기" : "새 질문 입력 (이전 답변 자동 초기화)";
-        } else {
-          queryInput.placeholder = isThreadMode ? "Ppoing · 대화 유지 중" : "Ppoing";
-        }
+        queryInput.placeholder = expanded ? "이어서 질문하기" : "Ppoing";
         spinner.classList.toggle("active", Boolean(activeController));
 
         resultsEl.innerHTML = "";
@@ -517,6 +614,7 @@
 
         const current = { question, answer: "", error: null, streaming: true };
         exchanges.push(current);
+        maybeShowPinTip();
 
         const controller = new AbortController();
         activeController = controller;
@@ -685,6 +783,7 @@
       });
 
       threadBtn.addEventListener("click", toggleThreadMode);
+      pinTipOk.addEventListener("click", dismissPinTip);
 
       saveKeyBtn.addEventListener("click", testAndSaveKey);
       apiKeyInput.addEventListener("keydown", (e) => {

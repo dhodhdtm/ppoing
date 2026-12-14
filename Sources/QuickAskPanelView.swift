@@ -242,32 +242,54 @@ struct QuickAskPanelView: View {
             }
 
             Button(action: { viewModel.toggleThreadMode() }) {
-                Image(
-                    systemName: viewModel.isThreadMode
-                        ? "bubble.left.and.bubble.right.fill"
-                        : "bubble.left.and.bubble.right"
-                )
-                .font(.system(size: 13.5, weight: .regular))
-                .foregroundStyle(viewModel.isThreadMode ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
+                Image(systemName: viewModel.isThreadMode ? "pin.fill" : "pin")
+                    .font(.system(size: 13.5, weight: .regular))
+                    .foregroundStyle(
+                        viewModel.isThreadMode ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary)
+                    )
+                    .rotationEffect(.degrees(viewModel.isThreadMode ? 0 : 45))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(
-                viewModel.isThreadMode
-                    ? "대화 유지 켜짐 (⌘T) — 창을 닫아도 이전 대화가 유지됩니다"
-                    : "일회성 모드 (⌘T) — 창을 닫으면 즉시 초기화됩니다"
-            )
+            .help(viewModel.isThreadMode ? "고정됨 (⌘T) — 창을 닫아도 대화가 유지됩니다" : "핀 고정 (⌘T) — 켜면 대화가 계속 이어집니다")
+            .popover(
+                isPresented: Binding(
+                    get: { viewModel.showPinTip },
+                    set: { isPresented in
+                        if !isPresented {
+                            viewModel.dismissPinTip()
+                        }
+                    }
+                ),
+                arrowEdge: .bottom
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("창을 닫으면 대화가 깔끔히 지워져요.")
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Text("계속 이어서 학습하고 싶다면 이 핀(⌘T)을 눌러 고정해 두세요.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Spacer()
+                        Button("알겠어요") {
+                            viewModel.dismissPinTip()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(12)
+                .frame(width: 245)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
     }
 
     private var inputPlaceholder: String {
-        if viewModel.isExpanded {
-            return viewModel.isThreadMode ? "대화 유지 중 · 이어서 질문하기" : "이어서 질문하기 (닫으면 초기화)"
-        }
-        return viewModel.isThreadMode ? "Ppoing · 대화 유지 중" : "Ppoing"
+        return viewModel.isExpanded ? "이어서 질문하기" : "Ppoing"
     }
 
     private var conversationArea: some View {

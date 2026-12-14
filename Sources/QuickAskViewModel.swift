@@ -32,14 +32,18 @@ final class QuickAskViewModel: ObservableObject {
     @Published var exchanges: [QAExchange] = []
     @Published var selectedPreset: ModelPreset
     @Published var isThreadMode = false
+    @Published var showPinTip = false
     @Published var isPinned = false
     @Published var copiedToastVisible = false
     @Published var hotKeyDisplay: String
+
+    private static let seenPinTipKey = "ppoing.hasSeenPinTip"
 
     private var config: QuickAskConfig
     private let agyClient: AgyClient
     private let geminiClient: GeminiClient
     private let keychainStore: KeychainStore
+    private let userDefaults: UserDefaults
     private var activeTask: AgyStreamingTask?
     private var currentConversationID: String?
     private var lastDismissedAt: Date?
@@ -74,12 +78,14 @@ final class QuickAskViewModel: ObservableObject {
         config: QuickAskConfig,
         agyClient: AgyClient = AgyClient(),
         geminiClient: GeminiClient = GeminiClient(),
-        keychainStore: KeychainStore = KeychainStore()
+        keychainStore: KeychainStore = KeychainStore(),
+        userDefaults: UserDefaults = .standard
     ) {
         self.config = config.sanitized()
         self.agyClient = agyClient
         self.geminiClient = geminiClient
         self.keychainStore = keychainStore
+        self.userDefaults = userDefaults
         self.selectedPreset = .fast
         self.hotKeyDisplay = self.config.hotKey.displayCombo
     }
@@ -105,6 +111,9 @@ final class QuickAskViewModel: ObservableObject {
 
     func recordDismissal(now: Date = Date()) {
         lastDismissedAt = now
+        if showPinTip {
+            dismissPinTip()
+        }
         if !isThreadMode, !isPinned {
             resetConversation()
         }
@@ -112,6 +121,21 @@ final class QuickAskViewModel: ObservableObject {
 
     func toggleThreadMode() {
         isThreadMode.toggle()
+        if showPinTip {
+            dismissPinTip()
+        }
+    }
+
+    func presentPinTipIfFirstTime() {
+        guard !userDefaults.bool(forKey: Self.seenPinTipKey) else {
+            return
+        }
+        showPinTip = true
+    }
+
+    func dismissPinTip() {
+        showPinTip = false
+        userDefaults.set(true, forKey: Self.seenPinTipKey)
     }
 
     func submitCurrentInput() {
@@ -134,6 +158,7 @@ final class QuickAskViewModel: ObservableObject {
         let exchange = QAExchange(question: question, isStreaming: true)
         let exchangeID = exchange.id
         exchanges.append(exchange)
+        presentPinTipIfFirstTime()
         onPreferredHeightChanged?()
 
         switch config.provider {
