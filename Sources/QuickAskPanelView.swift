@@ -227,7 +227,7 @@ struct QuickAskPanelView: View {
 
             QuickAskInputField(
                 text: $viewModel.inputText,
-                placeholder: viewModel.isExpanded ? "이어서 질문하기" : "Ppoing",
+                placeholder: inputPlaceholder,
                 focusTrigger: focusTrigger,
                 onSubmit: { viewModel.submitCurrentInput() },
                 onEscape: { viewModel.handleEscape() },
@@ -240,9 +240,34 @@ struct QuickAskPanelView: View {
                 ProgressView()
                     .controlSize(.small)
             }
+
+            Button(action: { viewModel.toggleThreadMode() }) {
+                Image(
+                    systemName: viewModel.isThreadMode
+                        ? "bubble.left.and.bubble.right.fill"
+                        : "bubble.left.and.bubble.right"
+                )
+                .font(.system(size: 13.5, weight: .regular))
+                .foregroundStyle(viewModel.isThreadMode ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(
+                viewModel.isThreadMode
+                    ? "대화 유지 켜짐 (⌘T) — 창을 닫아도 이전 대화가 유지됩니다"
+                    : "일회성 모드 (⌘T) — 창을 닫으면 즉시 초기화됩니다"
+            )
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
+    }
+
+    private var inputPlaceholder: String {
+        if viewModel.isExpanded {
+            return viewModel.isThreadMode ? "대화 유지 중 · 이어서 질문하기" : "이어서 질문하기 (닫으면 초기화)"
+        }
+        return viewModel.isThreadMode ? "Ppoing · 대화 유지 중" : "Ppoing"
     }
 
     private var conversationArea: some View {
@@ -302,6 +327,8 @@ struct QuickAskPanelView: View {
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button("") { viewModel.resetConversation() }
                 .keyboardShortcut("k", modifiers: .command)
+            Button("") { viewModel.toggleThreadMode() }
+                .keyboardShortcut("t", modifiers: .command)
             Button("") { viewModel.onOpenSettings?() }
                 .keyboardShortcut(",", modifiers: .command)
         }

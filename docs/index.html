@@ -107,6 +107,31 @@
       display: block;
     }
 
+    .thread-btn {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      background: transparent;
+      color: var(--text-tertiary);
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .thread-btn:hover {
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .thread-btn.active {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
@@ -294,6 +319,11 @@
           autofocus
         />
         <div id="spinner" class="spinner" aria-hidden="true"></div>
+        <button id="threadBtn" class="thread-btn" type="button" title="일회성 모드 (Ctrl/⌘T) — 켜면 이전 대화를 이어서 질문합니다" aria-pressed="false" aria-label="Toggle thread mode">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>
       </div>
       <div id="results" class="results" aria-live="polite"></div>
     </section>
@@ -313,7 +343,7 @@
     </section>
 
     <footer>
-      <span>Enter 질문 · Esc 중단/지우기 · Ctrl/⌘K 새 질문</span>
+      <span>Enter 질문 · Ctrl/⌘T 대화 유지 · Esc 초기화</span>
       <button id="toggleSetupBtn" type="button">API 키 설정</button>
       <a href="https://dhodhdtm.gumroad.com/l/ppoing" target="_blank" rel="noopener noreferrer">macOS 네이티브 앱 (⌥Space) ↗</a>
       <a href="https://github.com/dhodhdtm/ppoing" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -331,6 +361,7 @@
       const queryInput = document.getElementById("queryInput");
       const resultsEl = document.getElementById("results");
       const spinner = document.getElementById("spinner");
+      const threadBtn = document.getElementById("threadBtn");
       const setupCard = document.getElementById("setupCard");
       const apiKeyInput = document.getElementById("apiKeyInput");
       const saveKeyBtn = document.getElementById("saveKeyBtn");
@@ -338,6 +369,7 @@
       const toggleSetupBtn = document.getElementById("toggleSetupBtn");
 
       let exchanges = [];
+      let isThreadMode = false;
       let promptHistory = [];
       let historyCursor = null;
       let activeController = null;
@@ -368,10 +400,24 @@
           .replace(/`([^`]+)`/g, "<code>$1</code>");
       }
 
+      function toggleThreadMode() {
+        isThreadMode = !isThreadMode;
+        threadBtn.classList.toggle("active", isThreadMode);
+        threadBtn.setAttribute("aria-pressed", String(isThreadMode));
+        threadBtn.title = isThreadMode
+          ? "대화 유지 켜짐 (Ctrl/⌘T) — 이전 대화를 이어서 심화 질문합니다"
+          : "일회성 모드 (Ctrl/⌘T) — 켜면 이전 대화를 이어서 질문합니다";
+        renderExchanges();
+      }
+
       function renderExchanges() {
         const expanded = exchanges.length > 0;
         hud.classList.toggle("expanded", expanded);
-        queryInput.placeholder = expanded ? "이어서 질문하기 (Ctrl/⌘K 새 질문)" : "Ppoing";
+        if (expanded) {
+          queryInput.placeholder = isThreadMode ? "대화 유지 중 · 이어서 질문하기" : "새 질문 입력 (이전 답변 자동 초기화)";
+        } else {
+          queryInput.placeholder = isThreadMode ? "Ppoing · 대화 유지 중" : "Ppoing";
+        }
         spinner.classList.toggle("active", Boolean(activeController));
 
         resultsEl.innerHTML = "";
@@ -449,6 +495,9 @@
         }
 
         cancelStream();
+        if (!isThreadMode) {
+          exchanges = [];
+        }
         queryInput.value = "";
         historyCursor = null;
         if (promptHistory[promptHistory.length - 1] !== question) {
@@ -629,8 +678,13 @@
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           resetConversation();
+        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "t") {
+          e.preventDefault();
+          toggleThreadMode();
         }
       });
+
+      threadBtn.addEventListener("click", toggleThreadMode);
 
       saveKeyBtn.addEventListener("click", testAndSaveKey);
       apiKeyInput.addEventListener("keydown", (e) => {

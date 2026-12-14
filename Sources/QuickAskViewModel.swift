@@ -31,6 +31,7 @@ final class QuickAskViewModel: ObservableObject {
     @Published var inputText = ""
     @Published var exchanges: [QAExchange] = []
     @Published var selectedPreset: ModelPreset
+    @Published var isThreadMode = false
     @Published var isPinned = false
     @Published var copiedToastVisible = false
     @Published var hotKeyDisplay: String
@@ -85,23 +86,32 @@ final class QuickAskViewModel: ObservableObject {
 
     func applyConfig(_ newConfig: QuickAskConfig) {
         let sanitized = newConfig.sanitized()
+        let providerChanged = sanitized.provider != config.provider
         config = sanitized
+        // 백엔드가 바뀌면 이전 대화가 새 백엔드(예: agy → Gemini)로 전송되지 않도록 초기화
+        if providerChanged {
+            resetConversation()
+        }
         hotKeyDisplay = sanitized.hotKey.displayCombo
         selectedPreset = .fast
     }
 
     func prepareForPresentation(now: Date = Date()) {
-        if !isPinned, !isStreaming, let dismissedAt = lastDismissedAt {
-            let elapsed = now.timeIntervalSince(dismissedAt)
-            if elapsed >= Double(config.autoResetSeconds) {
-                resetConversation()
-            }
+        if !isThreadMode, !isPinned, !isStreaming, !exchanges.isEmpty {
+            resetConversation()
         }
         lastDismissedAt = nil
     }
 
     func recordDismissal(now: Date = Date()) {
         lastDismissedAt = now
+        if !isThreadMode, !isPinned {
+            resetConversation()
+        }
+    }
+
+    func toggleThreadMode() {
+        isThreadMode.toggle()
     }
 
     func submitCurrentInput() {

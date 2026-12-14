@@ -229,8 +229,52 @@ private func testGeminiSSEParserAndPayload() throws {
     print("PASS: testGeminiSSEParserAndPayload")
 }
 
+@MainActor
+private func testProviderSwitchResetsConversation() {
+    let base = QuickAskConfig(
+        version: 1,
+        provider: .agyCLI,
+        hotKey: HotKeySpec(key: "space", modifiers: [.option]),
+        defaultPreset: .fast,
+        agyPath: "/usr/local/bin/agy",
+        autoResetSeconds: 300,
+        systemGuidance: "",
+        stripRouterBadge: true
+    )
+    let viewModel = QuickAskViewModel(config: base)
+    viewModel.exchanges = [QAExchange(question: "q", answer: "a", isStreaming: false)]
+
+    viewModel.applyConfig(base)
+    assertEqual(viewModel.exchanges.count, 1, "Same provider keeps conversation")
+
+    var switched = base
+    switched.provider = .geminiAPI
+    viewModel.applyConfig(switched)
+    assertTrue(viewModel.exchanges.isEmpty, "Provider switch clears conversation")
+    print("PASS: testProviderSwitchResetsConversation")
+}
+
+@MainActor
+private func testThreadModeDismissalBehavior() {
+    let viewModel = QuickAskViewModel(config: .defaultConfig())
+    assertEqual(viewModel.isThreadMode, false, "Defaults to ephemeral one-shot mode")
+
+    viewModel.exchanges = [QAExchange(question: "q1", answer: "a1", isStreaming: false)]
+    viewModel.recordDismissal()
+    assertTrue(viewModel.exchanges.isEmpty, "Ephemeral mode clears conversation immediately on dismiss")
+
+    viewModel.toggleThreadMode()
+    assertEqual(viewModel.isThreadMode, true, "Thread mode toggles on")
+    viewModel.exchanges = [QAExchange(question: "q2", answer: "a2", isStreaming: false)]
+    viewModel.recordDismissal()
+    viewModel.prepareForPresentation()
+    assertEqual(viewModel.exchanges.count, 1, "Thread mode preserves conversation across dismiss and reopen")
+    print("PASS: testThreadModeDismissalBehavior")
+}
+
 @main
 enum QuickAskTestRunner {
+    @MainActor
     static func main() throws {
         testKeyCodeMap()
         try testConfigSanitizationAndRoundTrip()
@@ -238,6 +282,8 @@ enum QuickAskTestRunner {
         testResponseBadgeFilter()
         testPromptAndArgumentsBuilder()
         try testGeminiSSEParserAndPayload()
-        print("ALL QuickAskTests PASSED (6/6)")
+        testProviderSwitchResetsConversation()
+        testThreadModeDismissalBehavior()
+        print("ALL QuickAskTests PASSED (8/8)")
     }
 }
