@@ -1,5 +1,8 @@
 # QuickAsk
 
+![QuickAsk macOS Spotlight AI HUD](assets/QuickAsk-cover.png)
+
+
 **Ask any concept from anywhere on macOS in 0.1s — just like Spotlight.**
 
 A lightweight, native Swift 6 macOS Spotlight-style HUD for instant concept Q&A. Press `⌥Space`, ask your question, read a concise 3–5 line explanation, and press `Esc` to return straight to your work.
@@ -12,6 +15,7 @@ A lightweight, native Swift 6 macOS Spotlight-style HUD for instant concept Q&A.
 - **Keyboard-First**: `Enter` send, `Esc` cancel/dismiss, `↑`/`↓` prompt history, `⌘⇧C` copy latest answer, `⌘K` new conversation, `⌘,` settings.
 
 ## Download
+- Support indie development on **[Gumroad (Pay What You Want — $0+)](https://dhodhdtm.gumroad.com/l/quickask)**
 - Grab the latest `.dmg` from **[GitHub Releases](https://github.com/dhodhdtm/quickask/releases/latest)**.
 
 ### Installation (macOS 14.0+, Apple Silicon)
