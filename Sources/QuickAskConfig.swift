@@ -49,14 +49,34 @@ enum ModelPreset: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var geminiModelName: String {
+        switch self {
+        case .fast, .standard:
+            return "gemini-2.5-flash"
+        case .deep:
+            return "gemini-2.5-pro"
+        }
+    }
+
+    var geminiThinkingBudget: Int? {
+        switch self {
+        case .fast:
+            return 0
+        case .standard:
+            return 1_024
+        case .deep:
+            return nil
+        }
+    }
+
     var description: String {
         switch self {
         case .fast:
-            return "Gemini 4 Carbon (Low) · 빠른 즉답"
+            return "빠름 · 즉답 (Carbon Low / Flash 즉답)"
         case .standard:
-            return "Gemini 4 Carbon (Medium) · 균형 설명"
+            return "균형 · 표준 (Carbon Medium / Flash 균형)"
         case .deep:
-            return "Claude Sonnet 5.5 (Medium) · 깊이 있는 정리"
+            return "깊게 · 상세 (Sonnet 5.5 / Gemini Pro)"
         }
     }
 }
@@ -174,7 +194,6 @@ struct QuickAskConfig: Codable, Equatable, Sendable {
         var copy = self
         copy.version = Self.currentVersion
         copy.hotKey = hotKey.sanitized()
-        copy.defaultPreset = .fast
         copy.autoResetSeconds = max(30, min(3_600, autoResetSeconds))
         let trimmedModel = geminiModel.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.geminiModel = trimmedModel.isEmpty ? GeminiClient.defaultModel : trimmedModel

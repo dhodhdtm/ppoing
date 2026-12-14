@@ -32,12 +32,12 @@ final class QuickAskViewModel: ObservableObject {
     @Published var exchanges: [QAExchange] = []
     @Published var selectedPreset: ModelPreset
     @Published var isThreadMode = false
-    @Published var showPinTip = false
+    @Published var showFirstRunCoach = false
     @Published var isPinned = false
     @Published var copiedToastVisible = false
     @Published var hotKeyDisplay: String
 
-    private static let seenPinTipKey = "ppoing.hasSeenPinTip"
+    private static let seenFirstRunCoachKey = "ppoing.hasCompletedFirstRunCoach"
 
     private var config: QuickAskConfig
     private let agyClient: AgyClient
@@ -61,7 +61,7 @@ final class QuickAskViewModel: ObservableObject {
     }
 
     var isExpanded: Bool {
-        return !exchanges.isEmpty
+        return !exchanges.isEmpty || showFirstRunCoach
     }
 
     var latestAnswerText: String? {
@@ -86,7 +86,7 @@ final class QuickAskViewModel: ObservableObject {
         self.geminiClient = geminiClient
         self.keychainStore = keychainStore
         self.userDefaults = userDefaults
-        self.selectedPreset = .fast
+        self.selectedPreset = self.config.defaultPreset
         self.hotKeyDisplay = self.config.hotKey.displayCombo
     }
 
@@ -99,7 +99,7 @@ final class QuickAskViewModel: ObservableObject {
             resetConversation()
         }
         hotKeyDisplay = sanitized.hotKey.displayCombo
-        selectedPreset = .fast
+        selectedPreset = sanitized.defaultPreset
     }
 
     func prepareForPresentation(now: Date = Date()) {
@@ -111,8 +111,8 @@ final class QuickAskViewModel: ObservableObject {
 
     func recordDismissal(now: Date = Date()) {
         lastDismissedAt = now
-        if showPinTip {
-            dismissPinTip()
+        if showFirstRunCoach {
+            dismissFirstRunCoach()
         }
         if !isThreadMode, !isPinned {
             resetConversation()
@@ -121,21 +121,26 @@ final class QuickAskViewModel: ObservableObject {
 
     func toggleThreadMode() {
         isThreadMode.toggle()
-        if showPinTip {
-            dismissPinTip()
+        if showFirstRunCoach {
+            dismissFirstRunCoach()
         }
     }
 
-    func presentPinTipIfFirstTime() {
-        guard !userDefaults.bool(forKey: Self.seenPinTipKey) else {
+    func presentFirstRunCoachIfNeeded() {
+        guard !userDefaults.bool(forKey: Self.seenFirstRunCoachKey) else {
             return
         }
-        showPinTip = true
+        showFirstRunCoach = true
+        onPreferredHeightChanged?()
     }
 
-    func dismissPinTip() {
-        showPinTip = false
-        userDefaults.set(true, forKey: Self.seenPinTipKey)
+    func dismissFirstRunCoach() {
+        guard showFirstRunCoach || !userDefaults.bool(forKey: Self.seenFirstRunCoachKey) else {
+            return
+        }
+        showFirstRunCoach = false
+        userDefaults.set(true, forKey: Self.seenFirstRunCoachKey)
+        onPreferredHeightChanged?()
     }
 
     func submitCurrentInput() {
@@ -157,8 +162,10 @@ final class QuickAskViewModel: ObservableObject {
         let previousExchanges = exchanges
         let exchange = QAExchange(question: question, isStreaming: true)
         let exchangeID = exchange.id
+        if showFirstRunCoach {
+            dismissFirstRunCoach()
+        }
         exchanges.append(exchange)
-        presentPinTipIfFirstTime()
         onPreferredHeightChanged?()
 
         switch config.provider {
@@ -181,11 +188,16 @@ final class QuickAskViewModel: ObservableObject {
             }
             turns.append(GeminiTurn(role: "user", text: question))
 
+            let modelName =
+                config.geminiModel == GeminiClient.defaultModel
+                ? selectedPreset.geminiModelName
+                : config.geminiModel
             let request = GeminiRequest(
                 apiKey: apiKey,
-                model: config.geminiModel,
+                model: modelName,
                 systemGuidance: config.systemGuidance,
-                turns: turns
+                turns: turns,
+                thinkingBudget: selectedPreset.geminiThinkingBudget
             )
             activeTask = geminiClient.startStream(
                 request: request,
@@ -216,7 +228,7 @@ final class QuickAskViewModel: ObservableObject {
 
             let request = AgyRequest(
                 prompt: prompt,
-                modelName: ModelPreset.fast.agyModelName,
+                modelName: selectedPreset.agyModelName,
                 agyPath: config.agyPath,
                 conversationID: isFollowUp ? currentConversationID : nil,
                 stripRouterBadge: config.stripRouterBadge

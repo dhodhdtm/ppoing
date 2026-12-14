@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -54,6 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.settingsViewModel?.syncExternalConfig(updated)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                 self?.onboardingController?.close()
+                self?.viewModel?.presentFirstRunCoachIfNeeded()
+                self?.panelController?.show(resetFirst: false)
             }
         }
 
@@ -95,6 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentHotKeyConflictAlert(combo: config.hotKey.displayCombo)
         } else if config.provider == .geminiAPI && keychainStore.loadAPIKey() == nil {
             onboarding.show()
+        } else {
+            vm.presentFirstRunCoachIfNeeded()
+            if vm.showFirstRunCoach {
+                panel.show(resetFirst: false)
+            }
         }
     }
 
@@ -181,14 +187,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openItem.target = self
         menu.addItem(openItem)
 
-        let freshItem = NSMenuItem(
-            title: "새 질문으로 열기",
-            action: #selector(openFreshPanel),
-            keyEquivalent: ""
-        )
-        freshItem.target = self
-        menu.addItem(freshItem)
-
         menu.addItem(.separator())
 
         let settingsItem = NSMenuItem(
@@ -199,35 +197,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let onboardingItem = NSMenuItem(
-            title: "무료 API 키 설정 가이드…",
-            action: #selector(openOnboarding),
-            keyEquivalent: ""
-        )
-        onboardingItem.target = self
-        menu.addItem(onboardingItem)
-
-        let openConfigItem = NSMenuItem(
-            title: "설정 JSON 열기",
-            action: #selector(openConfigFile),
-            keyEquivalent: ""
-        )
-        openConfigItem.target = self
-        menu.addItem(openConfigItem)
-
-        let loginItem = NSMenuItem(
-            title: "로그인 시 자동 실행",
-            action: #selector(toggleLaunchAtLogin),
-            keyEquivalent: ""
-        )
-        loginItem.target = self
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(loginItem)
-
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: "Ppoing 종료",
+            title: "종료",
             action: #selector(quitApp),
             keyEquivalent: "q"
         )
@@ -266,26 +239,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController?.show(resetFirst: false)
     }
 
-    @objc private func openFreshPanel() {
-        panelController?.show(resetFirst: true)
-    }
-
     @objc private func openSettings() {
         settingsController?.show()
     }
 
     @objc private func openOnboarding() {
         onboardingController?.show()
-    }
-
-    @objc private func openConfigFile() {
-        NSWorkspace.shared.open(configStore.fileURL)
-    }
-
-    @objc private func toggleLaunchAtLogin() {
-        let enabled = SMAppService.mainApp.status == .enabled
-        settingsViewModel?.toggleLaunchAtLogin(!enabled)
-        rebuildStatusMenu()
     }
 
     @objc private func quitApp() {

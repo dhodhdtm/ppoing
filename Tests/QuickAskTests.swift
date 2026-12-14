@@ -58,7 +58,7 @@ private func testConfigSanitizationAndRoundTrip() throws {
 
     let reloaded = store.load()
     assertEqual(reloaded.hotKey.displayCombo, "⌥⇧Space", "Reloaded custom hotkey")
-    assertEqual(reloaded.defaultPreset, .fast, "Reloaded preset")
+    assertEqual(reloaded.defaultPreset, .standard, "Preserves user-selected preset")
     assertEqual(reloaded.provider, .geminiAPI, "Default new config uses geminiAPI")
 
     // Legacy v1 JSON without `provider` key must default to agyCLI for seamless migration.
@@ -273,23 +273,23 @@ private func testThreadModeDismissalBehavior() {
 }
 
 @MainActor
-private func testOneTimePinTipPersistence() {
+private func testOneTimeFirstRunCoachPersistence() {
     let suiteName = "com.local.Ppoing.test.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suiteName)!
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
     let vm1 = QuickAskViewModel(config: .defaultConfig(), userDefaults: defaults)
-    assertEqual(vm1.showPinTip, false, "Pin tip starts hidden")
-    vm1.presentPinTipIfFirstTime()
-    assertEqual(vm1.showPinTip, true, "Pin tip pops up on first use")
+    assertEqual(vm1.showFirstRunCoach, false, "First-run coach starts hidden")
+    vm1.presentFirstRunCoachIfNeeded()
+    assertEqual(vm1.showFirstRunCoach, true, "First-run coach appears on first launch")
 
-    vm1.dismissPinTip()
-    assertEqual(vm1.showPinTip, false, "Pin tip hides on dismiss")
+    vm1.dismissFirstRunCoach()
+    assertEqual(vm1.showFirstRunCoach, false, "First-run coach hides on dismiss")
 
     let vm2 = QuickAskViewModel(config: .defaultConfig(), userDefaults: defaults)
-    vm2.presentPinTipIfFirstTime()
-    assertEqual(vm2.showPinTip, false, "Pin tip never shows again after first dismissal")
-    print("PASS: testOneTimePinTipPersistence")
+    vm2.presentFirstRunCoachIfNeeded()
+    assertEqual(vm2.showFirstRunCoach, false, "First-run coach never shows again after first dismissal")
+    print("PASS: testOneTimeFirstRunCoachPersistence")
 }
 
 @main
@@ -304,7 +304,7 @@ enum QuickAskTestRunner {
         try testGeminiSSEParserAndPayload()
         testProviderSwitchResetsConversation()
         testThreadModeDismissalBehavior()
-        testOneTimePinTipPersistence()
+        testOneTimeFirstRunCoachPersistence()
         print("ALL QuickAskTests PASSED (9/9)")
     }
 }

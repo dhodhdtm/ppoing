@@ -204,6 +204,18 @@ private struct QuickAskSettingsView: View {
 
             Section("AI 엔진") {
                 Picker(
+                    "응답 모델 수준",
+                    selection: Binding(
+                        get: { viewModel.config.defaultPreset },
+                        set: { next in viewModel.updateConfig { $0.defaultPreset = next } }
+                    )
+                ) {
+                    ForEach(ModelPreset.allCases) { preset in
+                        Text(preset.description).tag(preset)
+                    }
+                }
+
+                Picker(
                     "백엔드",
                     selection: Binding(
                         get: { viewModel.config.provider },
@@ -252,8 +264,6 @@ private struct QuickAskSettingsView: View {
                         }
                     }
                 } else {
-                    LabeledContent("응답 모델", value: "\(ModelPreset.fast.agyModelName) (고정)")
-
                     Toggle(
                         "라우터 배지 줄 자동 숨김",
                         isOn: Binding(

@@ -10,6 +10,21 @@ struct GeminiRequest: Sendable {
     let model: String
     let systemGuidance: String
     let turns: [GeminiTurn]
+    let thinkingBudget: Int?
+
+    init(
+        apiKey: String,
+        model: String,
+        systemGuidance: String,
+        turns: [GeminiTurn],
+        thinkingBudget: Int? = 0
+    ) {
+        self.apiKey = apiKey
+        self.model = model
+        self.systemGuidance = systemGuidance
+        self.turns = turns
+        self.thinkingBudget = thinkingBudget
+    }
 }
 
 enum GeminiSSEEvent: Equatable, Sendable {
@@ -137,12 +152,12 @@ final class GeminiClient: @unchecked Sendable {
                 "parts": [["text": guidance]]
             ]
         }
-        // Disable internal thinking tokens on Gemini 2.5 Flash models for instant (~0.4s) TTFT.
+        // Apply thinking budget on Gemini 2.5 Flash models (0 = instant ~0.4s TTFT).
         let lowerModel = request.model.lowercased()
-        if lowerModel.contains("2.5-flash") {
+        if lowerModel.contains("2.5-flash"), let budget = request.thinkingBudget {
             payload["generationConfig"] = [
                 "thinkingConfig": [
-                    "thinkingBudget": 0
+                    "thinkingBudget": budget
                 ]
             ]
         }

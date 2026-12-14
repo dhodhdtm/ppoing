@@ -191,7 +191,12 @@ struct QuickAskPanelView: View {
             VStack(spacing: 0) {
                 inputBar
 
-                if viewModel.isExpanded {
+                if viewModel.showFirstRunCoach && viewModel.exchanges.isEmpty {
+                    Divider()
+                        .opacity(0.35)
+
+                    firstRunCoachCard
+                } else if !viewModel.exchanges.isEmpty {
                     Divider()
                         .opacity(0.35)
 
@@ -253,43 +258,71 @@ struct QuickAskPanelView: View {
             }
             .buttonStyle(.plain)
             .help(viewModel.isThreadMode ? "고정됨 (⌘T) — 창을 닫아도 대화가 유지됩니다" : "핀 고정 (⌘T) — 켜면 대화가 계속 이어집니다")
-            .popover(
-                isPresented: Binding(
-                    get: { viewModel.showPinTip },
-                    set: { isPresented in
-                        if !isPresented {
-                            viewModel.dismissPinTip()
-                        }
-                    }
-                ),
-                arrowEdge: .bottom
-            ) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("창을 닫으면 대화가 깔끔히 지워져요.")
-                        .font(.system(size: 12.5, weight: .semibold))
-                    Text("계속 이어서 학습하고 싶다면 이 핀(⌘T)을 눌러 고정해 두세요.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Spacer()
-                        Button("알겠어요") {
-                            viewModel.dismissPinTip()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                    }
-                }
-                .padding(12)
-                .frame(width: 245)
-            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
     }
 
+    private var firstRunCoachCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
+                        Text("검색창 · \(viewModel.hotKeyDisplay)")
+                            .font(.system(size: 12.5, weight: .semibold))
+                    }
+                    Text("어디서든 \(viewModel.hotKeyDisplay)로 띄워 개념을 바로 물어보세요. 단축키와 모델 수준은 설정(⌘,)에서 바꿀 수 있어요.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .trailing, spacing: 5) {
+                    HStack(spacing: 5) {
+                        Text("핀 고정 · ⌘T")
+                            .font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Text("평소엔 창을 닫으면 대화가 깔끔히 지워져요. 계속 이어서 학습할 때만 위 핀을 눌러 고정하세요.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+
+            HStack {
+                Button("단축키 · 설정 열기 (⌘,)") {
+                    viewModel.dismissFirstRunCoach()
+                    viewModel.onOpenSettings?()
+                }
+                .buttonStyle(.link)
+                .font(.system(size: 12))
+
+                Spacer()
+
+                Button("알겠어요, 바로 시작") {
+                    viewModel.dismissFirstRunCoach()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+    }
+
     private var inputPlaceholder: String {
-        return viewModel.isExpanded ? "이어서 질문하기" : "Ppoing"
+        return !viewModel.exchanges.isEmpty ? "이어서 질문하기" : "Ppoing"
     }
 
     private var conversationArea: some View {

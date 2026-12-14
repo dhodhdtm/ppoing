@@ -90,6 +90,7 @@ if [[ "${1:-}" == "--test" || "${2:-}" == "--test" ]]; then
         "$ROOT_DIR/Sources/QuickAskConfig.swift" \
         "$ROOT_DIR/Sources/AgyStreamParser.swift" \
         "$ROOT_DIR/Sources/AgyClient.swift" \
+        "$ROOT_DIR/Sources/QuickAskViewModel.swift" \
         "$ROOT_DIR/Tests/QuickAskTests.swift" \
         -o "$BUILD_DIR/QuickAskTests"
     "$BUILD_DIR/QuickAskTests"

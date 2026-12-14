@@ -267,6 +267,59 @@
       font-size: 13.5px;
     }
 
+    .quick-guide {
+      width: min(680px, 100%);
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .quick-guide.hidden {
+      display: none;
+    }
+
+    .guide-chip {
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .guide-kbd {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .guide-title {
+      margin: 0 0 2px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .guide-desc {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 560px) {
+      .quick-guide {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .setup-card {
       width: min(680px, 100%);
       margin-top: 16px;
@@ -415,6 +468,24 @@
       <div id="results" class="results" aria-live="polite"></div>
     </section>
 
+    <section class="quick-guide" id="quickGuide" aria-label="Quick guide">
+      <div class="guide-chip">
+        <span class="guide-kbd">Enter</span>
+        <p class="guide-title">0.1초 즉답</p>
+        <p class="guide-desc">궁금한 용어·개념을 3~5줄로 핵심만</p>
+      </div>
+      <div class="guide-chip">
+        <span class="guide-kbd">Esc</span>
+        <p class="guide-title">가볍게 비우기</p>
+        <p class="guide-desc">일회성 질문은 다음 질문 시 깔끔 초기화</p>
+      </div>
+      <div class="guide-chip">
+        <span class="guide-kbd">📌 Ctrl/⌘T</span>
+        <p class="guide-title">핀으로 심화 학습</p>
+        <p class="guide-desc">계속 이어서 파고들 때만 핀 고정</p>
+      </div>
+    </section>
+
     <section class="setup-card" id="setupCard" aria-label="Free Gemini API Setup">
       <p class="setup-title">30초 무료 AI 연결 (Google Gemini API · 카드 불필요)</p>
       <p class="setup-sub">
@@ -452,6 +523,7 @@
       const threadBtn = document.getElementById("threadBtn");
       const pinTip = document.getElementById("pinTip");
       const pinTipOk = document.getElementById("pinTipOk");
+      const quickGuide = document.getElementById("quickGuide");
       const setupCard = document.getElementById("setupCard");
       const apiKeyInput = document.getElementById("apiKeyInput");
       const saveKeyBtn = document.getElementById("saveKeyBtn");
@@ -514,6 +586,7 @@
       function renderExchanges() {
         const expanded = exchanges.length > 0;
         hud.classList.toggle("expanded", expanded);
+        quickGuide.classList.toggle("hidden", expanded || Boolean(localStorage.getItem(PIN_TIP_KEY)));
         queryInput.placeholder = expanded ? "이어서 질문하기" : "Ppoing";
         spinner.classList.toggle("active", Boolean(activeController));
 
@@ -802,6 +875,7 @@
       }
 
       syncSetupVisibility();
+      renderExchanges();
     })();
   </script>
 </body>
