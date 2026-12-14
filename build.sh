@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WORKSPACE_ROOT="$(cd "$ROOT_DIR/../.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
-APP_NAME="QuickAsk"
-BUNDLE_ID="com.local.QuickAsk"
+APP_NAME="Bloop"
+BUNDLE_ID="com.local.Bloop"
 CERT_NAME="DailyTools Local Signing"
 
 # Stage & sign inside a clean local temp directory outside iCloud Desktop so macOS FileProvider
@@ -47,7 +47,7 @@ swiftc -O \
 cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 if [[ -x "$WORKSPACE_ROOT/scripts/generate_app_icon.sh" ]]; then
     "$WORKSPACE_ROOT/scripts/generate_app_icon.sh" \
-        "$RESOURCES_DIR/AppIcon.icns" "sparkles" "#6366F1" "#2563EB" 0.48
+        "$RESOURCES_DIR/AppIcon.icns" "bubble.left.fill" "#38BDF8" "#6366F1" 0.48
 fi
 
 # Strip macOS Finder/iCloud extended attributes so codesign never fails on Desktop/iCloud folders.
@@ -96,8 +96,9 @@ if [[ "${1:-}" == "--test" || "${2:-}" == "--test" ]]; then
 fi
 
 if [[ "${1:-}" == "--install" || "${2:-}" == "--install" ]]; then
-    echo "==> Stopping running ${APP_NAME} if any..."
+    echo "==> Stopping running ${APP_NAME} (or legacy QuickAsk) if any..."
     pkill -x "$APP_NAME" 2>/dev/null || true
+    pkill -x "QuickAsk" 2>/dev/null || true
     sleep 0.3
     echo "==> Installing to /Applications/${APP_NAME}.app..."
     rm -rf "/Applications/${APP_NAME}.app"

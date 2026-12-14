@@ -148,7 +148,7 @@ struct QuickAskConfig: Codable, Equatable, Sendable {
         geminiModel =
             try container.decodeIfPresent(String.self, forKey: .geminiModel) ?? GeminiClient.defaultModel
         hotKey = try container.decodeIfPresent(HotKeySpec.self, forKey: .hotKey) ?? .defaultSpec
-        defaultPreset = try container.decodeIfPresent(ModelPreset.self, forKey: .defaultPreset) ?? .standard
+        defaultPreset = try container.decodeIfPresent(ModelPreset.self, forKey: .defaultPreset) ?? .fast
         agyPath = try container.decodeIfPresent(String.self, forKey: .agyPath) ?? "/opt/homebrew/bin/agy"
         autoResetSeconds = try container.decodeIfPresent(Int.self, forKey: .autoResetSeconds) ?? 180
         systemGuidance =
@@ -162,7 +162,7 @@ struct QuickAskConfig: Codable, Equatable, Sendable {
             provider: .geminiAPI,
             geminiModel: GeminiClient.defaultModel,
             hotKey: .defaultSpec,
-            defaultPreset: .standard,
+            defaultPreset: .fast,
             agyPath: "/opt/homebrew/bin/agy",
             autoResetSeconds: 180,
             systemGuidance: defaultSystemGuidance,
@@ -174,7 +174,7 @@ struct QuickAskConfig: Codable, Equatable, Sendable {
         var copy = self
         copy.version = Self.currentVersion
         copy.hotKey = hotKey.sanitized()
-        copy.defaultPreset = .standard
+        copy.defaultPreset = .fast
         copy.autoResetSeconds = max(30, min(3_600, autoResetSeconds))
         let trimmedModel = geminiModel.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.geminiModel = trimmedModel.isEmpty ? GeminiClient.defaultModel : trimmedModel

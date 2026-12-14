@@ -41,7 +41,7 @@ private func testConfigSanitizationAndRoundTrip() throws {
     assertEqual(invalid.version, QuickAskConfig.currentVersion, "Version clamped")
     assertEqual(invalid.hotKey, .defaultSpec, "Invalid hotkey falls back to default ⌥Space")
     assertEqual(invalid.hotKey.displayCombo, "⌥Space", "Default hotkey is ⌥Space")
-    assertEqual(invalid.defaultPreset, .standard, "Preset is locked to Gemini 4 Carbon (Medium)")
+    assertEqual(invalid.defaultPreset, .fast, "Preset is locked to Gemini 4 Carbon (Low)")
     assertEqual(invalid.agyPath, "/opt/homebrew/bin/agy", "Empty agyPath fallback")
     assertEqual(invalid.autoResetSeconds, 30, "Min autoResetSeconds clamped")
     assertEqual(invalid.systemGuidance, QuickAskConfig.defaultSystemGuidance, "Guidance fallback")
@@ -58,7 +58,7 @@ private func testConfigSanitizationAndRoundTrip() throws {
 
     let reloaded = store.load()
     assertEqual(reloaded.hotKey.displayCombo, "⌥⇧Space", "Reloaded custom hotkey")
-    assertEqual(reloaded.defaultPreset, .standard, "Reloaded preset")
+    assertEqual(reloaded.defaultPreset, .fast, "Reloaded preset")
     assertEqual(reloaded.provider, .geminiAPI, "Default new config uses geminiAPI")
 
     // Legacy v1 JSON without `provider` key must default to agyCLI for seamless migration.
@@ -187,6 +187,20 @@ private func testGeminiSSEParserAndPayload() throws {
     let contents = json?["contents"] as? [[String: Any]]
     assertEqual(contents?.count ?? 0, 3, "Includes full multi-turn conversation history")
     assertTrue(json?["system_instruction"] != nil, "Includes system_instruction when guidance is set")
+
+    let genConfig = json?["generationConfig"] as? [String: Any]
+    let thinkingConfig = genConfig?["thinkingConfig"] as? [String: Any]
+    assertEqual(thinkingConfig?["thinkingBudget"] as? Int, 0, "Disables thinking budget on Gemini 2.5 Flash")
+
+    let legacyModelReq = GeminiRequest(
+        apiKey: "test-key",
+        model: "gemini-2.0-flash",
+        systemGuidance: "",
+        turns: [GeminiTurn(role: "user", text: "hi")]
+    )
+    let legacyBody = try GeminiClient.buildRequestBody(for: legacyModelReq)
+    let legacyJson = try JSONSerialization.jsonObject(with: legacyBody) as? [String: Any]
+    assertTrue(legacyJson?["generationConfig"] == nil, "Omits thinkingConfig for non-2.5-flash models")
 
     let streamURL = GeminiClient.buildEndpointURL(model: "gemini-2.5-flash", streaming: true)
     assertEqual(

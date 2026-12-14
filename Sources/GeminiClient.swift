@@ -137,6 +137,15 @@ final class GeminiClient: @unchecked Sendable {
                 "parts": [["text": guidance]]
             ]
         }
+        // Disable internal thinking tokens on Gemini 2.5 Flash models for instant (~0.4s) TTFT.
+        let lowerModel = request.model.lowercased()
+        if lowerModel.contains("2.5-flash") {
+            payload["generationConfig"] = [
+                "thinkingConfig": [
+                    "thinkingBudget": 0
+                ]
+            ]
+        }
         return try JSONSerialization.data(withJSONObject: payload, options: [])
     }
 

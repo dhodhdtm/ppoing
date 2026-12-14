@@ -252,7 +252,7 @@ private struct QuickAskSettingsView: View {
                         }
                     }
                 } else {
-                    LabeledContent("응답 모델", value: "\(ModelPreset.standard.agyModelName) (고정)")
+                    LabeledContent("응답 모델", value: "\(ModelPreset.fast.agyModelName) (고정)")
 
                     Toggle(
                         "라우터 배지 줄 자동 숨김",
@@ -348,7 +348,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        created.title = "QuickAsk 설정"
+        created.title = "Bloop 설정"
         created.isReleasedWhenClosed = false
         created.delegate = self
         created.contentView = NSHostingView(rootView: QuickAskSettingsView(viewModel: viewModel))

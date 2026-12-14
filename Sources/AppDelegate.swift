@@ -137,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.alertStyle = .warning
         alert.messageText = "전역 단축키(\(combo)) 충돌"
         alert.informativeText =
-            "다른 앱이 \(combo) 단축키를 이미 사용 중입니다. 설정에서 QuickAsk 단축키를 변경하거나 충돌 앱의 단축키를 해제해 주세요."
+            "다른 앱이 \(combo) 단축키를 이미 사용 중입니다. 설정에서 Bloop 단축키를 변경하거나 충돌 앱의 단축키를 해제해 주세요."
         alert.addButton(withTitle: "설정 열기")
         alert.addButton(withTitle: "나중에")
         NSApp.activate(ignoringOtherApps: true)
@@ -149,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: "QuickAsk")
+            button.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: "Bloop")
             button.image?.isTemplate = true
         }
         statusItem = item
@@ -174,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let openItem = NSMenuItem(
-            title: "QuickAsk 열기 (\(config.hotKey.displayCombo))",
+            title: "Bloop 열기 (\(config.hotKey.displayCombo))",
             action: #selector(openPanel),
             keyEquivalent: ""
         )
@@ -227,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: "QuickAsk 종료",
+            title: "Bloop 종료",
             action: #selector(quitApp),
             keyEquivalent: "q"
         )
@@ -243,7 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit QuickAsk", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Bloop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 

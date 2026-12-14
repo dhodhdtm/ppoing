@@ -79,7 +79,7 @@ final class QuickAskViewModel: ObservableObject {
         self.agyClient = agyClient
         self.geminiClient = geminiClient
         self.keychainStore = keychainStore
-        self.selectedPreset = .standard
+        self.selectedPreset = .fast
         self.hotKeyDisplay = self.config.hotKey.displayCombo
     }
 
@@ -87,7 +87,7 @@ final class QuickAskViewModel: ObservableObject {
         let sanitized = newConfig.sanitized()
         config = sanitized
         hotKeyDisplay = sanitized.hotKey.displayCombo
-        selectedPreset = .standard
+        selectedPreset = .fast
     }
 
     func prepareForPresentation(now: Date = Date()) {
@@ -181,7 +181,7 @@ final class QuickAskViewModel: ObservableObject {
 
             let request = AgyRequest(
                 prompt: prompt,
-                modelName: ModelPreset.standard.agyModelName,
+                modelName: ModelPreset.fast.agyModelName,
                 agyPath: config.agyPath,
                 conversationID: isFollowUp ? currentConversationID : nil,
                 stripRouterBadge: config.stripRouterBadge

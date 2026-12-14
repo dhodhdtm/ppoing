@@ -19,7 +19,7 @@ enum KeychainError: LocalizedError, Sendable {
 }
 
 final class KeychainStore: @unchecked Sendable {
-    static let defaultService = "com.local.QuickAsk"
+    static let defaultService = "com.local.Bloop"
     static let geminiAPIKeyAccount = "gemini-api-key"
 
     private let service: String
