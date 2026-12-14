@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ppoing — Instant AI HUD</title>
+  <meta name="description" content="Pop a question in 0.1s with your free Google Gemini API key. Works on Windows, macOS, and mobile." />
+  <meta name="theme-color" content="#0d1429" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root {
+      --glass-bg: rgba(24, 29, 44, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.20);
+      --glass-divider: rgba(255, 255, 255, 0.12);
+      --text-primary: rgba(255, 255, 255, 0.94);
+      --text-secondary: rgba(255, 255, 255, 0.56);
+      --text-tertiary: rgba(255, 255, 255, 0.36);
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pretendard", "Segoe UI", system-ui, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(640px 460px at 18% 22%, rgba(56, 112, 235, 0.34), transparent 70%),
+        radial-gradient(640px 480px at 82% 28%, rgba(30, 174, 184, 0.28), transparent 70%),
+        radial-gradient(700px 520px at 52% 82%, rgba(143, 66, 199, 0.22), transparent 72%),
+        linear-gradient(135deg, #0c1428 0%, #152544 55%, #0e324a 100%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: clamp(56px, 15vh, 148px) 16px 32px;
+    }
+
+    .hud {
+      width: min(680px, 100%);
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      border-radius: 28px;
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      transition: border-radius 0.18s ease;
+    }
+
+    .hud.expanded {
+      border-radius: 20px;
+    }
+
+    .input-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      min-height: 58px;
+    }
+
+    .search-icon {
+      width: 21px;
+      height: 21px;
+      flex: 0 0 auto;
+      color: var(--text-secondary);
+    }
+
+    .query-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 21px;
+      line-height: 1.3;
+      font-weight: 400;
+      caret-color: var(--text-primary);
+    }
+
+    .query-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-top-color: rgba(255, 255, 255, 0.85);
+      animation: spin 0.7s linear infinite;
+      display: none;
+      flex: 0 0 auto;
+    }
+
+    .spinner.active {
+      display: block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .results {
+      display: none;
+      border-top: 1px solid var(--glass-divider);
+      max-height: min(56vh, 420px);
+      overflow-y: auto;
+      padding: 16px 20px 18px;
+    }
+
+    .hud.expanded .results {
+      display: block;
+    }
+
+    .exchange + .exchange {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .q-text {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 0 0 8px;
+    }
+
+    .a-text {
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .a-text code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: rgba(255, 255, 255, 0.10);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .a-text strong {
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .muted {
+      color: var(--text-tertiary);
+      font-size: 13.5px;
+    }
+
+    .setup-card {
+      width: min(680px, 100%);
+      margin-top: 16px;
+      padding: 18px 20px;
+      border-radius: 18px;
+      background: rgba(16, 21, 34, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: none;
+    }
+
+    .setup-card.visible {
+      display: block;
+    }
+
+    .setup-title {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .setup-sub {
+      margin: 0 0 12px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .setup-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .key-input {
+      flex: 1 1 240px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .key-input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .setup-status {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .setup-status.error {
+      color: #fca5a5;
+    }
+
+    footer {
+      margin-top: auto;
+      padding-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 18px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    footer a, footer button {
+      color: var(--text-secondary);
+      text-decoration: none;
+      background: none;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    footer a:hover, footer button:hover {
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hud" id="hud" aria-label="Ppoing AI HUD">
+      <div class="input-bar">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="queryInput"
+          class="query-input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Ppoing"
+          aria-label="Ask a question"
+          autofocus
+        />
+        <div id="spinner" class="spinner" aria-hidden="true"></div>
+      </div>
+      <div id="results" class="results" aria-live="polite"></div>
+    </section>
+
+    <section class="setup-card" id="setupCard" aria-label="Free Gemini API Setup">
+      <p class="setup-title">30초 무료 AI 연결 (Google Gemini API · 카드 불필요)</p>
+      <p class="setup-sub">
+        API 키는 이 브라우저(<code>localStorage</code>)에만 저장되며 개발자 서버로 전송되지 않습니다.
+        질문은 내 키로 Google Gemini API에 직접 전송됩니다.
+      </p>
+      <div class="setup-row">
+        <a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">무료 키 받기 ↗</a>
+        <input id="apiKeyInput" class="key-input" type="password" placeholder="AIzaSy..." autocomplete="off" />
+        <button id="saveKeyBtn" class="btn primary" type="button">연결 테스트 · 저장</button>
+      </div>
+      <p id="setupStatus" class="setup-status"></p>
+    </section>
+
+    <footer>
+      <span>Enter 질문 · Esc 중단/지우기 · Ctrl/⌘K 새 질문</span>
+      <button id="toggleSetupBtn" type="button">API 키 설정</button>
+      <a href="https://dhodhdtm.gumroad.com/l/ppoing" target="_blank" rel="noopener noreferrer">macOS 네이티브 앱 (⌥Space) ↗</a>
+      <a href="https://github.com/dhodhdtm/ppoing" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "ppoing_gemini_api_key";
+      const MODEL = "gemini-2.5-flash";
+      const SYSTEM_GUIDANCE =
+        "개념의 큰 그림만 빠르게 잡으려는 사용자에게 답해줘. 인사나 군더더기 없이 핵심부터 질문한 언어로 답하고, 전문 용어는 쉬운 말과 짧은 비유 1개로 풀어서 전체 3~5줄 이내 입문 개요 수준으로 정리해줘.";
+
+      const hud = document.getElementById("hud");
+      const queryInput = document.getElementById("queryInput");
+      const resultsEl = document.getElementById("results");
+      const spinner = document.getElementById("spinner");
+      const setupCard = document.getElementById("setupCard");
+      const apiKeyInput = document.getElementById("apiKeyInput");
+      const saveKeyBtn = document.getElementById("saveKeyBtn");
+      const setupStatus = document.getElementById("setupStatus");
+      const toggleSetupBtn = document.getElementById("toggleSetupBtn");
+
+      let exchanges = [];
+      let promptHistory = [];
+      let historyCursor = null;
+      let activeController = null;
+      let isComposing = false;
+
+      function getSavedKey() {
+        return (localStorage.getItem(STORAGE_KEY) || "").trim();
+      }
+
+      function syncSetupVisibility() {
+        const key = getSavedKey();
+        apiKeyInput.value = key;
+        if (!key) {
+          setupCard.classList.add("visible");
+        }
+      }
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function renderInlineMarkdown(raw) {
+        return escapeHtml(raw)
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code>$1</code>");
+      }
+
+      function renderExchanges() {
+        const expanded = exchanges.length > 0;
+        hud.classList.toggle("expanded", expanded);
+        queryInput.placeholder = expanded ? "이어서 질문하기 (Ctrl/⌘K 새 질문)" : "Ppoing";
+        spinner.classList.toggle("active", Boolean(activeController));
+
+        resultsEl.innerHTML = "";
+        for (const item of exchanges) {
+          const block = document.createElement("div");
+          block.className = "exchange";
+
+          const q = document.createElement("p");
+          q.className = "q-text";
+          q.textContent = item.question;
+          block.appendChild(q);
+
+          const a = document.createElement("p");
+          if (item.error) {
+            a.className = "a-text muted";
+            a.textContent = item.error;
+          } else if (!item.answer && item.streaming) {
+            a.className = "a-text muted";
+            a.textContent = "생각하는 중…";
+          } else {
+            a.className = "a-text";
+            a.innerHTML = renderInlineMarkdown(item.answer);
+          }
+          block.appendChild(a);
+          resultsEl.appendChild(block);
+        }
+        resultsEl.scrollTop = resultsEl.scrollHeight;
+      }
+
+      function cancelStream() {
+        if (activeController) {
+          activeController.abort();
+          activeController = null;
+          const last = exchanges[exchanges.length - 1];
+          if (last && last.streaming) {
+            last.streaming = false;
+            if (!last.answer && !last.error) {
+              last.error = "응답 생성을 중단했습니다.";
+            }
+          }
+          renderExchanges();
+        }
+      }
+
+      function resetConversation() {
+        cancelStream();
+        exchanges = [];
+        queryInput.value = "";
+        historyCursor = null;
+        renderExchanges();
+        queryInput.focus();
+      }
+
+      function friendlyError(status, rawText) {
+        if ((status === 400 || status === 401 || status === 403) && /API[_ ]KEY/i.test(rawText)) {
+          return "Gemini API 키가 유효하지 않습니다. 아래 'API 키 설정'에서 다시 확인해 주세요.";
+        }
+        if (status === 429) {
+          return "무료 API 호출 한도에 잠시 도달했습니다. 잠시 후 다시 시도해 주세요.";
+        }
+        return `Gemini API 오류 (${status}): ${rawText.slice(0, 180)}`;
+      }
+
+      async function submitQuery() {
+        const question = queryInput.value.trim();
+        if (!question) return;
+
+        const apiKey = getSavedKey();
+        if (!apiKey) {
+          setupCard.classList.add("visible");
+          setupStatus.textContent = "먼저 Google AI Studio 무료 API 키를 연결해 주세요.";
+          setupStatus.className = "setup-status error";
+          apiKeyInput.focus();
+          return;
+        }
+
+        cancelStream();
+        queryInput.value = "";
+        historyCursor = null;
+        if (promptHistory[promptHistory.length - 1] !== question) {
+          promptHistory.push(question);
+          if (promptHistory.length > 20) promptHistory.shift();
+        }
+
+        const contents = [];
+        for (const prev of exchanges) {
+          if (prev.error) continue;
+          contents.push({ role: "user", parts: [{ text: prev.question }] });
+          if (prev.answer.trim()) {
+            contents.push({ role: "model", parts: [{ text: prev.answer.trim() }] });
+          }
+        }
+        contents.push({ role: "user", parts: [{ text: question }] });
+
+        const current = { question, answer: "", error: null, streaming: true };
+        exchanges.push(current);
+
+        const controller = new AbortController();
+        activeController = controller;
+        renderExchanges();
+
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:streamGenerateContent?alt=sse`;
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              contents,
+              system_instruction: { parts: [{ text: SYSTEM_GUIDANCE }] },
+              generationConfig: { thinkingConfig: { thinkingBudget: 0 } },
+            }),
+            signal: controller.signal,
+          });
+
+          if (!resp.ok) {
+            const errBody = await resp.text();
+            current.error = friendlyError(resp.status, errBody);
+            current.streaming = false;
+            activeController = null;
+            renderExchanges();
+            return;
+          }
+
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line.startsWith("data:")) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === "[DONE]") continue;
+              try {
+                const json = JSON.parse(payload);
+                const parts = json?.candidates?.[0]?.content?.parts || [];
+                for (const part of parts) {
+                  if (part.text) current.answer += part.text;
+                }
+                renderExchanges();
+              } catch (_) {}
+            }
+          }
+
+          current.streaming = false;
+          if (!current.answer.trim() && !current.error) {
+            current.error = "빈 응답을 받았습니다.";
+          }
+        } catch (err) {
+          if (err.name !== "AbortError") {
+            current.error = navigator.onLine
+              ? `네트워크 오류: ${err.message}`
+              : "인터넷에 연결되어 있지 않습니다.";
+            current.streaming = false;
+          }
+        } finally {
+          if (activeController === controller) {
+            activeController = null;
+          }
+          renderExchanges();
+        }
+      }
+
+      async function testAndSaveKey() {
+        const key = apiKeyInput.value.trim();
+        if (!key) {
+          setupStatus.textContent = "API 키를 먼저 붙여넣어 주세요.";
+          setupStatus.className = "setup-status error";
+          return;
+        }
+        saveKeyBtn.disabled = true;
+        setupStatus.textContent = "무료 API 키 연결을 확인하는 중…";
+        setupStatus.className = "setup-status";
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": key,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: "OK" }] }],
+              generationConfig: { thinkingConfig: { thinkingBudget: 0 } },
+            }),
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            setupStatus.textContent = friendlyError(resp.status, errText);
+            setupStatus.className = "setup-status error";
+            return;
+          }
+          localStorage.setItem(STORAGE_KEY, key);
+          setupStatus.textContent = "연결 완료! 이제 위 검색창에서 바로 질문해 보세요.";
+          setupStatus.className = "setup-status";
+          setTimeout(() => {
+            setupCard.classList.remove("visible");
+            queryInput.focus();
+          }, 650);
+        } catch (err) {
+          setupStatus.textContent = `연결 실패: ${err.message}`;
+          setupStatus.className = "setup-status error";
+        } finally {
+          saveKeyBtn.disabled = false;
+        }
+      }
+
+      queryInput.addEventListener("compositionstart", () => { isComposing = true; });
+      queryInput.addEventListener("compositionend", () => { isComposing = false; });
+
+      queryInput.addEventListener("keydown", (e) => {
+        if (isComposing || e.isComposing) return;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitQuery();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          if (activeController) {
+            cancelStream();
+          } else {
+            resetConversation();
+          }
+        } else if (e.key === "ArrowUp" && promptHistory.length > 0) {
+          if (historyCursor === null && !queryInput.value) {
+            historyCursor = promptHistory.length - 1;
+            queryInput.value = promptHistory[historyCursor];
+            e.preventDefault();
+          } else if (historyCursor !== null) {
+            historyCursor = Math.max(0, historyCursor - 1);
+            queryInput.value = promptHistory[historyCursor];
+            e.preventDefault();
+          }
+        } else if (e.key === "ArrowDown" && historyCursor !== null) {
+          if (historyCursor + 1 < promptHistory.length) {
+            historyCursor += 1;
+            queryInput.value = promptHistory[historyCursor];
+          } else {
+            historyCursor = null;
+            queryInput.value = "";
+          }
+          e.preventDefault();
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          resetConversation();
+        }
+      });
+
+      saveKeyBtn.addEventListener("click", testAndSaveKey);
+      apiKeyInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") testAndSaveKey();
+      });
+      toggleSetupBtn.addEventListener("click", () => {
+        setupCard.classList.toggle("visible");
+        if (setupCard.classList.contains("visible")) {
+          apiKeyInput.value = getSavedKey();
+          apiKeyInput.focus();
+        }
+      });
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+
+      syncSetupVisibility();
+    })();
+  </script>
+</body>
+</html>

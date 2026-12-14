@@ -14,6 +14,7 @@ A tiny, native Swift 6 macOS AI thought bubble (`< 1 MB` DMG, `~20 MB` RAM). Pre
 - **Permission-Free Global Hotkey (`⌥Space`)**: Uses Carbon `RegisterEventHotKey` with automatic conflict detection.
 
 ## Download
+- **Try on Windows / Mobile / Any Browser (PWA)**: **[https://dhodhdtm.github.io/ppoing/](https://dhodhdtm.github.io/ppoing/)**
 - Support indie development on **[Gumroad (Pay What You Want — $0+)](https://dhodhdtm.gumroad.com/l/ppoing)**
 - Or grab the latest `.dmg` from **[GitHub Releases](https://github.com/dhodhdtm/ppoing/releases/latest)**
 
