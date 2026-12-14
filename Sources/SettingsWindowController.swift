@@ -348,7 +348,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        created.title = "Bloop 설정"
+        created.title = "Ppoing 설정"
         created.isReleasedWhenClosed = false
         created.delegate = self
         created.contentView = NSHostingView(rootView: QuickAskSettingsView(viewModel: viewModel))

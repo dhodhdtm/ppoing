@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WORKSPACE_ROOT="$(cd "$ROOT_DIR/../.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
-APP_NAME="Bloop"
-BUNDLE_ID="com.local.Bloop"
+APP_NAME="Ppoing"
+BUNDLE_ID="com.local.Ppoing"
 CERT_NAME="DailyTools Local Signing"
 
 # Stage & sign inside a clean local temp directory outside iCloud Desktop so macOS FileProvider
@@ -96,8 +96,9 @@ if [[ "${1:-}" == "--test" || "${2:-}" == "--test" ]]; then
 fi
 
 if [[ "${1:-}" == "--install" || "${2:-}" == "--install" ]]; then
-    echo "==> Stopping running ${APP_NAME} (or legacy QuickAsk) if any..."
+    echo "==> Stopping running ${APP_NAME} (or legacy Bloop/QuickAsk) if any..."
     pkill -x "$APP_NAME" 2>/dev/null || true
+    pkill -x "Bloop" 2>/dev/null || true
     pkill -x "QuickAsk" 2>/dev/null || true
     sleep 0.3
     echo "==> Installing to /Applications/${APP_NAME}.app..."

@@ -76,7 +76,7 @@ private struct OnboardingView: View {
                     .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Bloop 시작하기")
+                    Text("Ppoing 시작하기")
                         .font(.system(size: 17, weight: .semibold))
                     Text("카드 등록 없이 Google Gemini 무료 API 키를 30초 만에 연결하세요.")
                         .font(.system(size: 12.5))
@@ -161,7 +161,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        created.title = "Bloop 무료 AI 연결"
+        created.title = "Ppoing 무료 AI 연결"
         created.isReleasedWhenClosed = false
         created.delegate = self
         created.contentView = NSHostingView(rootView: OnboardingView(viewModel: viewModel))

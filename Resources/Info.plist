@@ -5,17 +5,17 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>ko</string>
     <key>CFBundleDisplayName</key>
-    <string>Bloop</string>
+    <string>Ppoing</string>
     <key>CFBundleExecutable</key>
-    <string>Bloop</string>
+    <string>Ppoing</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.local.Bloop</string>
+    <string>com.local.Ppoing</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Bloop</string>
+    <string>Ppoing</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

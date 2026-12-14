@@ -227,7 +227,7 @@ struct QuickAskPanelView: View {
 
             QuickAskInputField(
                 text: $viewModel.inputText,
-                placeholder: viewModel.isExpanded ? "이어서 질문하기" : "Bloop",
+                placeholder: viewModel.isExpanded ? "이어서 질문하기" : "Ppoing",
                 focusTrigger: focusTrigger,
                 onSubmit: { viewModel.submitCurrentInput() },
                 onEscape: { viewModel.handleEscape() },
