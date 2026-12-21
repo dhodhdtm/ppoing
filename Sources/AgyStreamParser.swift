@@ -158,11 +158,33 @@ enum PromptBuilder {
             return trimmedQuestion
         }
         return """
-            [응답 스타일 지침]
+            [System Instructions]
             \(guidance)
-            추가 도구 실행이나 파일 탐색 없이 바로 답변해줘.
+            Answer directly without running tools or inspecting files.
 
-            [질문]
+            [Question]
+            \(trimmedQuestion)
+            """
+    }
+
+    /// For engines without server-side threads (Claude Code, Codex): earlier turns go inline.
+    static func withHistory(question: String, previousExchanges: [QAExchange]) -> String {
+        let trimmedQuestion = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let turns = previousExchanges.compactMap { item -> String? in
+            let answer = item.answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard item.errorMessage == nil, !answer.isEmpty else {
+                return nil
+            }
+            return "Q: \(item.question)\nA: \(answer)"
+        }
+        guard !turns.isEmpty else {
+            return trimmedQuestion
+        }
+        return """
+            [Earlier conversation]
+            \(turns.joined(separator: "\n\n"))
+
+            [Question]
             \(trimmedQuestion)
             """
     }

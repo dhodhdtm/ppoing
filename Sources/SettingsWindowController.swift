@@ -34,9 +34,8 @@ final class SettingsViewModel: ObservableObject {
         self.guidanceDraft = sanitized.systemGuidance
         self.agyPathDraft = sanitized.agyPath
         self.geminiModelDraft = sanitized.geminiModel
-        let savedKey = keychainStore.loadAPIKey()
-        self.geminiAPIKeyDraft = savedKey ?? ""
-        self.hasSavedGeminiKey = savedKey != nil
+        self.geminiAPIKeyDraft = ""
+        self.hasSavedGeminiKey = keychainStore.hasAPIKey()
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -44,9 +43,7 @@ final class SettingsViewModel: ObservableObject {
         let sanitized = updated.sanitized()
         config = sanitized
         geminiModelDraft = sanitized.geminiModel
-        let savedKey = keychainStore.loadAPIKey()
-        geminiAPIKeyDraft = savedKey ?? ""
-        hasSavedGeminiKey = savedKey != nil
+        hasSavedGeminiKey = keychainStore.hasAPIKey()
     }
 
     func openGoogleAIStudio() {
@@ -75,10 +72,7 @@ final class SettingsViewModel: ObservableObject {
                 do {
                     try self.keychainStore.saveAPIKey(trimmed)
                     self.hasSavedGeminiKey = true
-                    self.updateConfig {
-                        $0.provider = .geminiAPI
-                        $0.geminiModel = model
-                    }
+                    self.updateConfig { $0.geminiModel = model }
                     self.statusMessage = "\(message) · Keychain에 안전하게 저장했습니다."
                 } catch {
                     self.statusMessage = error.localizedDescription
@@ -227,6 +221,34 @@ private struct QuickAskSettingsView: View {
                     }
                 }
 
+                if viewModel.config.provider == .agyCLI {
+                    Toggle(
+                        "라우터 배지 줄 자동 숨김",
+                        isOn: Binding(
+                            get: { viewModel.config.stripRouterBadge },
+                            set: { next in viewModel.updateConfig { $0.stripRouterBadge = next } }
+                        ))
+
+                    HStack {
+                        TextField("agy 경로", text: $viewModel.agyPathDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit {
+                                viewModel.updateConfig { $0.agyPath = viewModel.agyPathDraft }
+                            }
+                        Button("적용") {
+                            viewModel.updateConfig { $0.agyPath = viewModel.agyPathDraft }
+                            viewModel.statusMessage = "agy 경로를 저장했습니다."
+                        }
+                    }
+
+                }
+
+                if viewModel.config.provider.engine != nil {
+                    Text("응답이 막히면 Claude Code → AGY → Codex 순으로 자동 전환합니다. API 키가 필요 없습니다.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 if viewModel.config.provider == .geminiAPI {
                     HStack {
                         SecureField("Gemini API 키 (AIzaSy...)", text: $viewModel.geminiAPIKeyDraft)
@@ -261,25 +283,6 @@ private struct QuickAskSettingsView: View {
                         Button("적용") {
                             viewModel.updateConfig { $0.geminiModel = viewModel.geminiModelDraft }
                             viewModel.statusMessage = "Gemini 모델을 저장했습니다."
-                        }
-                    }
-                } else {
-                    Toggle(
-                        "라우터 배지 줄 자동 숨김",
-                        isOn: Binding(
-                            get: { viewModel.config.stripRouterBadge },
-                            set: { next in viewModel.updateConfig { $0.stripRouterBadge = next } }
-                        ))
-
-                    HStack {
-                        TextField("agy 경로", text: $viewModel.agyPathDraft)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit {
-                                viewModel.updateConfig { $0.agyPath = viewModel.agyPathDraft }
-                            }
-                        Button("적용") {
-                            viewModel.updateConfig { $0.agyPath = viewModel.agyPathDraft }
-                            viewModel.statusMessage = "agy 경로를 저장했습니다."
                         }
                     }
                 }

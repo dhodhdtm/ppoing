@@ -512,9 +512,22 @@
     (() => {
       const STORAGE_KEY = "ppoing_gemini_api_key";
       const PIN_TIP_KEY = "ppoing_seen_pin_tip";
-      const MODEL = "gemini-2.5-flash";
-      const SYSTEM_GUIDANCE =
-        "개념의 큰 그림만 빠르게 잡으려는 사용자에게 답해줘. 인사나 군더더기 없이 핵심부터 질문한 언어로 답하고, 전문 용어는 쉬운 말과 짧은 비유 1개로 풀어서 전체 3~5줄 이내 입문 개요 수준으로 정리해줘.";
+      // gemini-2.5-flash was shut down on 2026-12-01; Flash-Lite thinks minimally by default.
+      const MODEL = "gemini-3.1-flash-lite";
+      const SYSTEM_GUIDANCE = [
+        "You are Ppoing, an instant micro-reference HUD. Reply in the exact same language as the user's question, with zero greetings, filler, or meta-commentary.",
+        "",
+        "Formatting & depth:",
+        "- Lead with one bold takeaway sentence (**...**), followed by at most 2-3 tight bullets (3-5 lines total).",
+        "- Adapt to the question type:",
+        "  - Concept / term: plain explanation + 1 crisp everyday analogy + where it is used.",
+        "  - Comparison (A vs B): core difference in line 1, then when to use A vs B (no forced analogy).",
+        "  - How-to / error / command: root cause or direct fix + copy-ready command or snippet.",
+        "  - Quick lookup / translation: 1-2 lines only, no padding.",
+        "- Explain unavoidable jargon briefly in parentheses on first mention.",
+        "- On follow-up turns, never repeat earlier explanations; go one level deeper only on what was just asked.",
+        "- If ambiguous, answer the most common meaning and add one short note at the end; if unsure of a fact, say so directly instead of guessing.",
+      ].join("\n");
 
       const hud = document.getElementById("hud");
       const queryInput = document.getElementById("queryInput");
@@ -704,7 +717,6 @@
             body: JSON.stringify({
               contents,
               system_instruction: { parts: [{ text: SYSTEM_GUIDANCE }] },
-              generationConfig: { thinkingConfig: { thinkingBudget: 0 } },
             }),
             signal: controller.signal,
           });
@@ -784,7 +796,6 @@
             },
             body: JSON.stringify({
               contents: [{ role: "user", parts: [{ text: "OK" }] }],
-              generationConfig: { thinkingConfig: { thinkingBudget: 0 } },
             }),
           });
           if (!resp.ok) {

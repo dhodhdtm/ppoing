@@ -119,7 +119,9 @@ enum GeminiSSEParser {
 }
 
 final class GeminiClient: @unchecked Sendable {
-    static let defaultModel = "gemini-2.5-flash"
+    static let defaultModel = "gemini-3.1-flash-lite"
+    /// Shut down on the Gemini API on 2026-12-01; saved configs pointing at these are migrated to `defaultModel`.
+    static let retiredModels: Set<String> = ["gemini-2.5-flash", "gemini-2.5-pro"]
     static let studioAPIKeyURL = URL(string: "https://aistudio.google.com/apikey")!
 
     private let session: URLSession

@@ -46,6 +46,22 @@ private func testConfigSanitizationAndRoundTrip() throws {
     assertEqual(invalid.autoResetSeconds, 30, "Min autoResetSeconds clamped")
     assertEqual(invalid.systemGuidance, QuickAskConfig.defaultSystemGuidance, "Guidance fallback")
 
+    var legacyGuidanceCfg = QuickAskConfig.defaultConfig()
+    legacyGuidanceCfg.systemGuidance = QuickAskConfig.legacyDefaultSystemGuidance
+    assertEqual(
+        legacyGuidanceCfg.sanitized().systemGuidance,
+        QuickAskConfig.defaultSystemGuidance,
+        "Legacy default guidance auto-upgrades to Adaptive 3-Beat harness"
+    )
+
+    var customGuidanceCfg = QuickAskConfig.defaultConfig()
+    customGuidanceCfg.systemGuidance = "나만의 커스텀 지침"
+    assertEqual(
+        customGuidanceCfg.sanitized().systemGuidance,
+        "나만의 커스텀 지침",
+        "Custom user guidance is preserved"
+    )
+
     let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let fileURL = tmpDir.appendingPathComponent("quickask.json")
     defer { try? FileManager.default.removeItem(at: tmpDir) }
@@ -292,6 +308,199 @@ private func testOneTimeFirstRunCoachPersistence() {
     print("PASS: testOneTimeFirstRunCoachPersistence")
 }
 
+private let agyQuotaMessage =
+    "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 73h51m19s."
+
+private func testEngineQuotaDetection() {
+    assertTrue(EngineQuota.isExhausted(agyQuotaMessage), "Detects AGY individual quota error")
+    assertTrue(EngineQuota.isExhausted("RESOURCE_EXHAUSTED (code 429): x"), "Detects RESOURCE_EXHAUSTED")
+    assertTrue(EngineQuota.isExhausted("Claude AI usage limit reached|1797829200"), "Detects Claude usage limit")
+    assertTrue(!EngineQuota.isExhausted("invalid model selection"), "Ignores unrelated errors")
+    assertEqual(EngineQuota.resetInterval(from: agyQuotaMessage), 73 * 3_600 + 51 * 60 + 19, "Parses hms reset")
+    assertEqual(EngineQuota.resetInterval(from: "Resets in 2d4h."), 2 * 86_400 + 4 * 3_600, "Parses day reset")
+    assertTrue(EngineQuota.resetInterval(from: "quota reached") == nil, "No reset hint → nil")
+    assertEqual(EngineQuota.agyGroup(forModel: "Gemini Carbon (Low)"), "gemini", "Gemini group from name")
+    assertEqual(EngineQuota.agyGroup(forModel: "gemini-4-carbon-low"), "gemini", "Gemini group from ID")
+    assertEqual(EngineQuota.agyGroup(forModel: "claude-sonnet-5-5-medium"), "claude", "Claude group from ID")
+    for preset in ModelPreset.allCases {
+        assertTrue(!preset.agyModelName.contains(" "), "Preset \(preset) uses a stable agy model ID")
+    }
+    assertEqual(AnswerEngine.chain(startingWith: .agy), [.agy, .claudeCode, .codex], "AGY-first chain")
+    assertEqual(AnswerEngine.chain(startingWith: .codex), [.codex, .claudeCode, .agy], "Codex-first chain")
+
+    let now = Date()
+    assertEqual(
+        QuickAskViewModel.resetDescription(until: now.addingTimeInterval(73 * 3_600 + 51 * 60), now: now),
+        "약 3일",
+        "Describes multi-day reset"
+    )
+    let otherBlock = EngineBlock(failureMessage: "invalid model selection\nAvailable models:", now: now)
+    assertEqual(otherBlock.until, now.addingTimeInterval(120), "Non-quota failure retries after 2 min")
+    assertTrue(otherBlock.reason.contains("invalid model selection"), "Keeps first error line")
+    print("PASS: testEngineQuotaDetection")
+}
+
+private func testCLIStreamParsers() {
+    let delta =
+        "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"안녕\"}}}"
+    assertEqual(ClaudeCodeStreamParser.parseLine(delta), .textDelta("안녕"), "Claude text delta")
+    let ok = "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Hello!\"}"
+    assertEqual(ClaudeCodeStreamParser.parseLine(ok), .completed("Hello!"), "Claude success result")
+    let limit =
+        "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"result\":\"Claude AI usage limit reached\"}"
+    assertEqual(
+        ClaudeCodeStreamParser.parseLine(limit), .failed("Claude AI usage limit reached"), "Claude error result")
+    assertEqual(
+        ClaudeCodeStreamParser.parseLine("{\"type\":\"system\",\"subtype\":\"init\"}"), .ignored, "Claude system")
+
+    let message =
+        "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"agent_message\",\"text\":\"hi\"}}"
+    assertEqual(CodexStreamParser.parseLine(message), .textDelta("hi"), "Codex agent message")
+    assertEqual(CodexStreamParser.parseLine("{\"type\":\"turn.completed\",\"usage\":{}}"), .completed(""), "Codex done")
+    assertEqual(
+        CodexStreamParser.parseLine("{\"type\":\"turn.failed\",\"error\":{\"message\":\"usage limit\"}}"),
+        .failed("usage limit"),
+        "Codex turn failure"
+    )
+
+    let history = PromptBuilder.withHistory(
+        question: "예시는?",
+        previousExchanges: [
+            QAExchange(question: "훅이 뭐야?", answer: "자동 방아쇠", isStreaming: false),
+            QAExchange(question: "실패", errorMessage: "x", isStreaming: false),
+        ]
+    )
+    assertTrue(history.contains("Q: 훅이 뭐야?\nA: 자동 방아쇠"), "Inlines earlier answered turns")
+    assertTrue(!history.contains("실패"), "Skips failed turns")
+    assertEqual(PromptBuilder.withHistory(question: " 질문 ", previousExchanges: []), "질문", "No history → bare question")
+    print("PASS: testCLIStreamParsers")
+}
+
+private func testRetiredGeminiModelMigration() {
+    for preset in ModelPreset.allCases {
+        assertTrue(
+            !GeminiClient.retiredModels.contains(preset.geminiModelName),
+            "Preset \(preset) avoids shut-down Gemini models"
+        )
+    }
+    var config = QuickAskConfig.defaultConfig()
+    config.geminiModel = "gemini-2.5-flash"
+    assertEqual(config.sanitized().geminiModel, GeminiClient.defaultModel, "Migrates retired 2.5 Flash")
+    config.geminiModel = "gemini-2.5-pro"
+    assertEqual(config.sanitized().geminiModel, GeminiClient.defaultModel, "Migrates retired 2.5 Pro")
+    config.geminiModel = "gemini-3.8-flash"
+    assertEqual(config.sanitized().geminiModel, "gemini-3.8-flash", "Keeps a custom live model")
+    print("PASS: testRetiredGeminiModelMigration")
+}
+
+@MainActor
+private func spinMainRunLoop(until condition: () -> Bool, timeout: TimeInterval = 15) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !condition() && Date() < deadline {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+    }
+    return condition()
+}
+
+private func writeScript(_ url: URL, _ body: String) throws {
+    try ("#!/bin/sh\n" + body).write(to: url, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+}
+
+@MainActor
+private func testEngineFallbackChain() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ppoing-test-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let agyLog = dir.appendingPathComponent("agy.log")
+    let claudeLog = dir.appendingPathComponent("claude.log")
+    let claudeStdin = dir.appendingPathComponent("claude.stdin")
+    let fakeAgy = dir.appendingPathComponent("agy")
+    let fakeClaude = dir.appendingPathComponent("claude")
+    let failingClaude = dir.appendingPathComponent("claude-limit")
+    try writeScript(
+        fakeAgy,
+        """
+        echo launched >> '\(agyLog.path)'
+        echo '{"event":"init","conversation_id":"c1"}'
+        echo '{"event":"result","result":{"conversation_id":"c1","status":"ERROR","response":"","error":"\(agyQuotaMessage)"}}'
+        exit 3
+        """)
+    try writeScript(
+        fakeClaude,
+        """
+        echo "$@" >> '\(claudeLog.path)'
+        cat > '\(claudeStdin.path)'
+        echo '{"type":"system","subtype":"init"}'
+        echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"안"}}}'
+        echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"녕"}}}'
+        echo '{"type":"result","subtype":"success","is_error":false,"result":"안녕"}'
+        """)
+    try writeScript(
+        failingClaude,
+        """
+        cat > /dev/null
+        echo '{"type":"result","subtype":"success","is_error":true,"result":"Claude AI usage limit reached"}'
+        exit 1
+        """)
+    func lines(_ url: URL) -> [String] {
+        let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    let suiteName = "com.local.Ppoing.test.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    var config = QuickAskConfig.defaultConfig()
+    config.provider = .agyCLI
+    config.systemGuidance = "테스트 지침"
+    let keychain = KeychainStore(service: "com.local.Ppoing.test.\(UUID().uuidString)")
+    let missing = dir.appendingPathComponent("not-installed").path
+
+    let viewModel = QuickAskViewModel(
+        config: config,
+        keychainStore: keychain,
+        userDefaults: defaults,
+        executableOverrides: [.agy: fakeAgy.path, .claudeCode: fakeClaude.path, .codex: missing]
+    )
+    viewModel.isThreadMode = true
+    viewModel.inputText = "첫 질문"
+    viewModel.submitCurrentInput()
+    assertTrue(spinMainRunLoop(until: { !viewModel.isStreaming }), "First question finishes")
+    let first = viewModel.exchanges[0]
+    assertEqual(first.answer, "안녕", "Claude Code answers after AGY quota")
+    assertTrue(first.errorMessage == nil, "No error after fallback")
+    let notice = first.notice ?? ""
+    assertTrue(notice.contains("AGY 한도 소진") && notice.contains("Claude Code로 답변"), "Explains the fallback")
+    assertEqual(lines(agyLog).count, 1, "Tried AGY once")
+    let args = lines(claudeLog).first ?? ""
+    assertTrue(args.contains("--model sonnet") && args.contains("--effort low"), "Fast preset → Sonnet low")
+    assertTrue(args.contains("--system-prompt 테스트 지침"), "Passes Ppoing guidance as system prompt")
+
+    viewModel.inputText = "꼬리 질문"
+    viewModel.submitCurrentInput()
+    assertTrue(spinMainRunLoop(until: { !viewModel.isStreaming }), "Follow-up finishes")
+    assertEqual(lines(agyLog).count, 1, "Skips AGY while its quota is exhausted")
+    assertEqual(lines(claudeLog).filter { $0.hasPrefix("-p ") }.count, 2, "Goes straight to Claude Code")
+    let stdin = (try? String(contentsOf: claudeStdin, encoding: .utf8)) ?? ""
+    assertTrue(stdin.contains("Q: 첫 질문\nA: 안녕") && stdin.hasSuffix("꼬리 질문"), "Follow-up carries history")
+
+    let allFail = QuickAskViewModel(
+        config: config,
+        keychainStore: keychain,
+        userDefaults: defaults,
+        executableOverrides: [.agy: fakeAgy.path, .claudeCode: failingClaude.path, .codex: missing]
+    )
+    allFail.inputText = "질문"
+    allFail.submitCurrentInput()
+    assertTrue(spinMainRunLoop(until: { !allFail.isStreaming }), "All-fail question finishes")
+    let error = allFail.exchanges[0].errorMessage ?? ""
+    assertTrue(error.contains("AGY: 한도 소진"), "Lists AGY quota")
+    assertTrue(error.contains("Claude Code: 한도 소진"), "Lists Claude Code quota")
+    assertTrue(error.contains("Codex: 설치되어 있지 않음"), "Lists missing Codex")
+    print("PASS: testEngineFallbackChain")
+}
+
 @main
 enum QuickAskTestRunner {
     @MainActor
@@ -305,6 +514,10 @@ enum QuickAskTestRunner {
         testProviderSwitchResetsConversation()
         testThreadModeDismissalBehavior()
         testOneTimeFirstRunCoachPersistence()
-        print("ALL QuickAskTests PASSED (9/9)")
+        testEngineQuotaDetection()
+        testCLIStreamParsers()
+        testRetiredGeminiModelMigration()
+        try testEngineFallbackChain()
+        print("ALL QuickAskTests PASSED (13/13)")
     }
 }

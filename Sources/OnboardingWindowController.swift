@@ -24,15 +24,11 @@ final class OnboardingViewModel: ObservableObject {
         self.keychainStore = keychainStore
         self.geminiClient = geminiClient
         self.geminiModel = geminiModel
-        let saved = keychainStore.loadAPIKey()
-        self.apiKeyInput = saved ?? ""
-        self.hasSavedKey = saved != nil
+        self.hasSavedKey = keychainStore.hasAPIKey()
     }
 
     func refreshSavedState() {
-        let saved = keychainStore.loadAPIKey()
-        apiKeyInput = saved ?? ""
-        hasSavedKey = saved != nil
+        hasSavedKey = keychainStore.hasAPIKey()
     }
 
     func openGoogleAIStudio() {

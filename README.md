@@ -8,9 +8,12 @@ A tiny, native Swift 6 macOS AI thought bubble (`< 1 MB` DMG, `~20 MB` RAM). Pre
 
 ## Highlights
 - **Pure Native macOS HUD**: Crisp frosted-glass pill bar. Zero clutter, zero toolbars, zero Electron bloat.
-- **Instant Streaming (~0.4s TTFT)**: Disables unnecessary thinking delay on Gemini 2.5 Flash so answers start streaming immediately.
-- **No Monthly AI Subscription Required**: Connects directly to your free **Google Gemini API** tier (no credit card required — built-in 30-second setup).
-- **100% Private & Local-First**: API key stays securely in **macOS Keychain**. Zero telemetry, zero tracking, zero middleman server.
+- **Instant Streaming**: Answers start streaming in about a second.
+- **Bring Your Own AI — four engines**:
+  - **Google Gemini API** (default for new installs): free tier, no credit card — built-in 30-second key setup (`gemini-3.1-flash-lite` / `3.8-flash` / `4-hydrogen`).
+  - **Claude Code**, **Antigravity (`agy`)** or **Codex** CLI: if one is already signed in on your Mac, Ppoing uses it directly — no API key at all.
+- **Automatic Fallback**: With a CLI engine, when one hits its usage limit Ppoing answers through the next signed-in CLI (Claude Code → AGY → Codex) and tells you which one answered.
+- **No Middleman Server**: Questions go directly from your Mac to the provider you pick (Google, Anthropic or OpenAI) under your own key or login. Your Gemini key stays in **macOS Keychain**. Zero telemetry, zero tracking. The provider's terms apply to what you send — avoid entering sensitive data.
 - **Permission-Free Global Hotkey (`⌥Space`)**: Uses Carbon `RegisterEventHotKey` with automatic conflict detection.
 
 ## Download
@@ -19,12 +22,12 @@ A tiny, native Swift 6 macOS AI thought bubble (`< 1 MB` DMG, `~20 MB` RAM). Pre
 - Or grab the latest `.dmg` from **[GitHub Releases](https://github.com/dhodhdtm/ppoing/releases/latest)**
 
 ### Installation (macOS 14.0+, Apple Silicon)
-1. Open `Ppoing-v1.0.1-arm64.dmg` and drag `Ppoing.app` into `/Applications`.
+1. Open `Ppoing-v1.0.6-arm64.dmg` and drag `Ppoing.app` into `/Applications`.
 2. On first launch (unnotarized indie build), if macOS Gatekeeper blocks opening, run once in Terminal:
    ```bash
    xattr -cr /Applications/Ppoing.app
    ```
-3. Launch `Ppoing.app` and follow the 30-second free [Google AI Studio](https://aistudio.google.com/apikey) API key setup.
+3. Launch `Ppoing.app` and follow the 30-second free [Google AI Studio](https://aistudio.google.com/apikey) API key setup — or pick Claude Code / AGY / Codex in Settings (`⌘,`) if one is installed.
 
 ## Build from Source
 ```bash

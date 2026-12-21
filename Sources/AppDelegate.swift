@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsVM.statusMessage =
                 "⚠️ \(config.hotKey.displayCombo) 단축키가 다른 앱과 충돌합니다. 설정에서 다른 조합으로 변경해 주세요."
             presentHotKeyConflictAlert(combo: config.hotKey.displayCombo)
-        } else if config.provider == .geminiAPI && keychainStore.loadAPIKey() == nil {
+        } else if config.provider == .geminiAPI && !keychainStore.hasAPIKey() {
             onboarding.show()
         } else {
             vm.presentFirstRunCoachIfNeeded()

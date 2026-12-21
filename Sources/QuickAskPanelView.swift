@@ -124,12 +124,28 @@ struct QuickAskInputField: NSViewRepresentable {
 struct MarkdownAnswerView: View {
     let text: String
 
+    private enum LineKind {
+        case text(String)
+        case code(String)
+    }
+
     var body: some View {
-        let lines = text.components(separatedBy: "\n")
+        let parsed = parseLines(text)
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, rawLine in
-                let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty {
+            ForEach(Array(parsed.enumerated()), id: \.offset) { _, item in
+                switch item {
+                case .code(let codeLine):
+                    Text(codeLine)
+                        .font(.system(size: 12.5, weight: .regular, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            Color.primary.opacity(0.08),
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        )
+                case .text(let trimmed):
                     lineView(trimmed)
                 }
             }
@@ -138,9 +154,29 @@ struct MarkdownAnswerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func parseLines(_ raw: String) -> [LineKind] {
+        var result: [LineKind] = []
+        var inCodeBlock = false
+        for rawLine in raw.components(separatedBy: "\n") {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                inCodeBlock.toggle()
+                continue
+            }
+            if inCodeBlock {
+                if !trimmed.isEmpty {
+                    result.append(.code(rawLine))
+                }
+            } else if !trimmed.isEmpty {
+                result.append(.text(trimmed))
+            }
+        }
+        return result
+    }
+
     @ViewBuilder
     private func lineView(_ line: String) -> some View {
-        if line.hasPrefix("- ") || line.hasPrefix("* ") {
+        if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("• ") {
             let content = String(line.dropFirst(2))
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Text("•")
@@ -371,6 +407,12 @@ struct QuickAskPanelView: View {
                     .foregroundStyle(.tertiary)
             } else {
                 MarkdownAnswerView(text: item.answer)
+            }
+
+            if let notice = item.notice {
+                Label(notice, systemImage: "arrow.triangle.branch")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
